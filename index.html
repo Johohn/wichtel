@@ -94,6 +94,14 @@
       font-size: 1.05rem;
     }
     .primary:hover { filter: brightness(1.08); }
+    .confirm-btn {
+      width: 100%;
+      margin-top: 18px;
+      background: var(--green);
+      color: #fff;
+      font-size: 1rem;
+    }
+    .confirm-btn:hover { filter: brightness(1.08); }
     .ghost {
       background: none;
       color: var(--muted);
@@ -115,7 +123,7 @@
     .actions { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
     .hidden { display: none; }
     .linkbox {
-      margin-top: 20px;
+      margin-top: 12px;
       padding: 14px;
       background: var(--bg);
       border: 1px dashed var(--border);
@@ -123,15 +131,73 @@
       font-size: .85rem;
       color: var(--muted);
       word-break: break-all;
+      text-align: left;
     }
-    #copyBtn { margin-top: 12px; background: var(--green); color: #fff; }
-    .drawn { font-size: .9rem; color: var(--muted); margin-top: 16px; }
+    .copy { margin-top: 12px; background: var(--green); color: #fff; }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 26px 0; }
+    .section-label {
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+    .board { display: grid; gap: 8px; margin: 0 0 12px; }
+    .board-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 500;
+      color: var(--ink);
+      text-align: left;
+    }
+    .board-row .tick {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      display: grid; place-items: center;
+      font-size: .85rem;
+      color: transparent;
+      flex-shrink: 0;
+      transition: background .15s, border-color .15s;
+    }
+    .board-row.done .tick {
+      background: var(--green);
+      border-color: var(--green);
+      color: #fff;
+    }
+    .board-row.done .who { text-decoration: line-through; color: var(--muted); }
+    .paste-row { display: flex; gap: 8px; margin-top: 14px; }
+    .paste-row input { text-align: left; flex: 1; font-size: .9rem; padding: 10px 12px; }
+    .paste-row button { background: var(--green); color: #fff; padding: 10px 16px; flex-shrink: 0; }
+    .count { font-size: .9rem; color: var(--muted); margin: 14px 0 0; }
+    .badge {
+      display: inline-block;
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 10px;
+    }
+    .small { font-size: .8rem; }
   </style>
 </head>
 <body>
 <main>
   <!-- Start: noch nichts ausgelost -->
-  <section id="introView">
+  <section id="introView" class="hidden">
     <span class="gift">🎁</span>
     <h1>Wichteln</h1>
     <p class="tagline">John, Ruth, Karl & Arnd</p>
@@ -139,7 +205,36 @@
     <p class="hint">Jeder zieht jemanden – niemand sich selbst,<br>und niemanden, den man selbst beschenkt bekommt.</p>
   </section>
 
-  <!-- Namen eingeben -->
+  <!-- Master-Ansicht: Auslosung verwalten -->
+  <section id="masterView" class="hidden">
+    <span class="gift">👑</span>
+    <h1>Master</h1>
+    <p class="tagline">Diese Seite ist nur für dich – speichere sie als Lesezeichen!</p>
+
+    <p class="section-label">Wer hat schon gezogen?</p>
+    <div class="board" id="board"></div>
+    <p class="count" id="countText"></p>
+    <div class="paste-row">
+      <input type="text" id="pasteInput" placeholder="Bestätigung hier einfügen …" autocomplete="off">
+      <button id="pasteBtn" type="button">Abhaken</button>
+    </div>
+    <p class="error" id="pasteError"></p>
+
+    <hr class="divider">
+
+    <p class="section-label">Link für die Gruppe</p>
+    <div class="linkbox" id="shareLinkText"></div>
+    <button class="copy" id="copyShareBtn">Gruppen-Link kopieren</button>
+    <p class="hint small">Der Gruppen-Link enthält deinen Master-Schlüssel nicht –<br>dort gibt es kein Neuauslosen.</p>
+
+    <div class="actions">
+      <button class="ghost" id="lookupBtn">Mein Wichtelkind</button>
+      <button class="ghost" id="copyMasterBtn">Master-Link kopieren</button>
+      <button class="ghost" id="redrawBtn">Neu auslosen</button>
+    </div>
+  </section>
+
+  <!-- Namen eingeben (Gruppen-Link) -->
   <section id="lookupView" class="hidden">
     <span class="gift">🎁</span>
     <h1>Wichteln</h1>
@@ -151,9 +246,7 @@
       <button class="primary" type="submit">Zeig mir mein Wichtelkind</button>
       <p class="error" id="nameError"></p>
     </form>
-    <div class="actions">
-      <button class="ghost" id="redrawBtn">Neu auslosen</button>
-    </div>
+    <p class="hint">Neu auslosen kann nur die Person mit dem Master-Link.</p>
   </section>
 
   <!-- Ergebnis -->
@@ -164,22 +257,9 @@
     <p class="result-label">Du besorgst ein Geschenk für</p>
     <p class="result-name" id="targetName"></p>
     <p class="hint">Verrate es niemanden! 🎄</p>
+    <button class="confirm-btn" id="confirmBtn">Bestätigung zum Verschicken kopieren</button>
     <div class="actions">
-      <button class="ghost" id="backBtn">Andere Person?</button>
-      <button class="ghost" id="redrawBtn2">Neu auslosen</button>
-    </div>
-  </section>
-
-  <!-- Nach dem Auslosen: Link teilen -->
-  <section id="shareView" class="hidden">
-    <span class="gift">🔗</span>
-    <h1>Ausgelost!</h1>
-    <p class="tagline">Schick diesen Link an alle vier. Jeder gibt seinen Namen ein und sieht nur seine eigene Ziehung.</p>
-    <div class="linkbox" id="linkText"></div>
-    <button id="copyBtn">Link kopieren</button>
-    <div class="actions">
-      <button class="ghost" id="toLookupBtn">Selbst nachschauen</button>
-      <button class="ghost" id="redrawBtn3">Neu auslosen</button>
+      <button class="ghost" id="backBtn">Zurück</button>
     </div>
   </section>
 </main>
@@ -192,12 +272,13 @@
 
   var views = {
     intro: document.getElementById("introView"),
+    master: document.getElementById("masterView"),
     lookup: document.getElementById("lookupView"),
-    result: document.getElementById("resultView"),
-    share: document.getElementById("shareView")
+    result: document.getElementById("resultView")
   };
-  var nameInput = document.getElementById("nameInput");
-  var nameError = document.getElementById("nameError");
+
+  var state = null; // { z, map, master }
+  var lastResultName = null;
 
   NAMES.forEach(function (n) {
     var o = document.createElement("option");
@@ -268,79 +349,184 @@
     } catch (e) { return null; }
   }
 
-  function currentMap() {
-    var m = window.location.hash.match(/^#z=([A-Za-z0-9_-]+)$/);
-    return m ? decodeMap(m[1]) : null;
+  function baseUrl() {
+    return window.location.origin + window.location.pathname;
   }
 
-  function setMap(map) {
-    var url = window.location.origin + window.location.pathname + "#z=" + encodeMap(map);
-    try { history.replaceState(null, "", url); } catch (e) { window.location.hash = url.split("#")[1]; }
-    return url;
+  function masterKeyFor(z) {
+    return b64urlEncode(xorStr("m:" + z)).replace(/[^A-Za-z0-9]/g, "").slice(0, 10);
   }
 
-  function fullUrl() {
-    return window.location.origin + window.location.pathname + window.location.hash;
+  function parseHash() {
+    var h = window.location.hash.replace(/^#/, "");
+    if (!h) return null;
+    var params = new URLSearchParams(h);
+    var z = params.get("z");
+    if (!z) return null;
+    var map = decodeMap(z);
+    if (!map) return null;
+    var m = params.get("m");
+    return { z: z, map: map, master: !!m && m === masterKeyFor(z) };
+  }
+
+  function applyState(map) {
+    var frag = "#z=" + encodeMap(map) + "&m=" + masterKeyFor(encodeMap(map));
+    try { history.replaceState(null, "", baseUrl() + frag); } catch (e) { window.location.hash = frag; }
+    state = parseHash();
+  }
+
+  function shareUrl() { return baseUrl() + "#z=" + state.z; }
+
+  // ---- Häkchen-Liste (nur im Master-Browser gespeichert) ----
+  function boardKey() { return "wichtel-checks:" + state.z; }
+
+  function loadChecks() {
+    try { return JSON.parse(window.localStorage.getItem(boardKey()) || "{}"); }
+    catch (e) { return {}; }
+  }
+
+  function saveChecks(checks) {
+    try { window.localStorage.setItem(boardKey(), JSON.stringify(checks)); } catch (e) {}
+  }
+
+  function renderBoard() {
+    var checks = loadChecks();
+    var board = document.getElementById("board");
+    board.textContent = "";
+    var doneCount = 0;
+    NAMES.forEach(function (n) {
+      var done = !!checks[n];
+      if (done) doneCount++;
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "board-row" + (done ? " done" : "");
+      var who = document.createElement("span");
+      who.className = "who";
+      who.textContent = n;
+      var tick = document.createElement("span");
+      tick.className = "tick";
+      tick.textContent = "✓";
+      row.appendChild(who);
+      row.appendChild(tick);
+      row.addEventListener("click", function () {
+        var c = loadChecks();
+        c[n] = !c[n];
+        saveChecks(c);
+        renderBoard();
+      });
+      board.appendChild(row);
+    });
+    document.getElementById("countText").textContent =
+      doneCount + " von " + NAMES.length + " haben gezogen" + (doneCount === NAMES.length ? " – alles da! 🎉" : "");
+  }
+
+  function pasteConfirmation() {
+    var input = document.getElementById("pasteInput");
+    var err = document.getElementById("pasteError");
+    err.textContent = "";
+    var text = input.value.trim().toLowerCase();
+    if (!text) return;
+    var found = NAMES.find(function (n) { return text.indexOf(n.toLowerCase()) !== -1; });
+    if (!found) {
+      err.textContent = "Kein Name aus der Runde erkannt.";
+      return;
+    }
+    var c = loadChecks();
+    c[found] = true;
+    saveChecks(c);
+    input.value = "";
+    renderBoard();
+  }
+
+  // ---- Kopieren ----
+  function copyText(text, btn, label) {
+    var done = function () {
+      var old = btn.textContent;
+      btn.textContent = (label || "Kopiert!") + " ✓";
+      setTimeout(function () { btn.textContent = old; }, 2000);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { window.prompt("Zum Kopieren:", text); });
+    } else {
+      window.prompt("Zum Kopieren:", text);
+    }
+  }
+
+  // ---- Ansichtswechsel ----
+  function showLookup() {
+    document.getElementById("nameError").textContent = "";
+    document.getElementById("nameInput").value = "";
+    show("lookup");
+    document.getElementById("nameInput").focus();
+  }
+
+  function showMaster() {
+    document.getElementById("shareLinkText").textContent = shareUrl();
+    renderBoard();
+    show("master");
   }
 
   function redraw() {
-    if (!window.confirm("Wirklich neu auslosen? Die alte Ziehung ist dann ungültig und alle brauchen den neuen Link.")) return;
-    setMap(draw());
-    showShare();
+    if (!state || !state.master) return; // nur Master
+    if (!window.confirm("Wirklich neu auslosen? Die bisherige Ziehung und die Häkchen-Liste werden verworfen – alle brauchen den neuen Gruppen-Link.")) return;
+    applyState(draw());
+    showMaster();
   }
 
-  function showShare() {
-    document.getElementById("linkText").textContent = fullUrl();
-    show("share");
-  }
-
-  function showLookup() {
-    nameError.textContent = "";
-    nameInput.value = "";
-    show("lookup");
-    nameInput.focus();
-  }
-
-  // Events
+  // ---- Events ----
   document.getElementById("drawBtn").addEventListener("click", function () {
-    setMap(draw());
-    showShare();
+    applyState(draw());
+    showMaster();
   });
+
+  document.getElementById("pasteBtn").addEventListener("click", pasteConfirmation);
+  document.getElementById("pasteInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); pasteConfirmation(); }
+  });
+
+  document.getElementById("copyShareBtn").addEventListener("click", function () {
+    copyText(shareUrl(), this, "Link kopiert");
+  });
+
+  document.getElementById("copyMasterBtn").addEventListener("click", function () {
+    copyText(baseUrl() + window.location.hash, this, "Master-Link kopiert");
+  });
+
+  document.getElementById("redrawBtn").addEventListener("click", redraw);
+  document.getElementById("lookupBtn").addEventListener("click", showLookup);
 
   document.getElementById("nameForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    var map = currentMap();
-    var entered = nameInput.value.trim().toLowerCase();
+    var entered = document.getElementById("nameInput").value.trim().toLowerCase();
     var name = NAMES.find(function (n) { return n.toLowerCase() === entered; });
     if (!name) {
-      nameError.textContent = "Diesen Namen kenne ich nicht. Versuch's genau so, wie du in der Liste stehst.";
+      document.getElementById("nameError").textContent =
+        "Diesen Namen kenne ich nicht. Versuch's genau so, wie du in der Liste stehst.";
       return;
     }
+    lastResultName = name;
     document.getElementById("greeting").textContent = "Hi " + name + "!";
-    document.getElementById("targetName").textContent = map[name];
+    document.getElementById("targetName").textContent = state.map[name];
     show("result");
   });
 
-  document.getElementById("backBtn").addEventListener("click", showLookup);
-  document.getElementById("toLookupBtn").addEventListener("click", showLookup);
-  [document.getElementById("redrawBtn"),
-   document.getElementById("redrawBtn2"),
-   document.getElementById("redrawBtn3")].forEach(function (b) {
-    b.addEventListener("click", redraw);
+  document.getElementById("confirmBtn").addEventListener("click", function () {
+    if (!lastResultName) return;
+    copyText("✅ " + lastResultName + " hat gezogen!", this, "Bestätigung kopiert");
   });
 
-  document.getElementById("copyBtn").addEventListener("click", function () {
-    var btn = this;
-    var done = function () { btn.textContent = "Kopiert! ✓"; setTimeout(function () { btn.textContent = "Link kopieren"; }, 2000); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(fullUrl()).then(done, function () { prompt("Link zum Kopieren:", fullUrl()); });
-    } else {
-      prompt("Link zum Kopieren:", fullUrl());
-    }
+  document.getElementById("backBtn").addEventListener("click", function () {
+    if (state && state.master) showMaster(); else showLookup();
   });
 
-  // Startansicht
-  if (currentMap()) showLookup(); else show("intro");
+  // ---- Startansicht ----
+  var initial = parseHash();
+  if (!initial) {
+    show("intro");
+  } else {
+    state = initial;
+    if (initial.master) showMaster(); else showLookup();
+  }
 })();
 </script>
 </body>
